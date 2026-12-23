@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora Nordic : sept nuits en Laponie</title>
+<meta name="description" content="Où le ciel permettait-il de voir les aurores, heure par heure, du 17 au 23 décembre 2026 ?">
+<style>
+@font-face { font-family:"Familjen Grotesk"; src:url(police.woff2) format("woff2"); font-weight:400 700; font-display:swap; }
+
+/* neige à l'heure bleue, encre, nuit, et l'orange de la plaquebière (baie de Laponie) */
+:root { --neige:#e2e9f0; --givre:#cbd7e2; --encre:#10243a; --ardoise:#455c73; --nuit:#14263c; --baie:#f5a138; }
+
+* { box-sizing:border-box; margin:0; }
+html { background:var(--neige); }
+body { color:var(--encre); font:400 17px/1.5 "Familjen Grotesk","Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
+button { font:inherit; color:inherit; cursor:pointer; }
+:focus-visible { outline:3px solid var(--encre); outline-offset:2px; }
+
+.page { max-width:1240px; margin:0 auto; padding:40px 32px 56px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); column-gap:48px; align-items:start; }
+header { grid-column:1/-1; display:grid; grid-template-columns:subgrid; align-items:end; margin-bottom:28px; }
+h1 { font-size:clamp(36px,5.2vw,64px); font-weight:600; line-height:.98; letter-spacing:-.035em; text-wrap:balance; }
+header p { color:var(--ardoise); max-width:46ch; }
+
+/* la carte */
+.carte { position:relative; touch-action:pan-y; user-select:none; }
+.carte canvas { width:100%; display:block; background:var(--nuit); cursor:crosshair; }
+.volet { position:absolute; top:0; bottom:0; width:44px; margin-left:-22px; cursor:ew-resize; touch-action:none; }
+.volet::before { content:""; position:absolute; left:21px; top:0; bottom:0; width:2px; background:#fff; }
+.volet::after { content:""; position:absolute; left:8px; top:50%; width:28px; height:44px; margin-top:-22px; background:#fff; border-radius:3px; background-image:linear-gradient(var(--encre),var(--encre)),linear-gradient(var(--encre),var(--encre)); background-size:2px 16px; background-position:10px center,16px center; background-repeat:no-repeat; }
+.volet:focus-visible { outline:none; }
+.volet:focus-visible::after { outline:3px solid var(--baie); }
+.cote { position:absolute; bottom:10px; color:#fff; font-size:15px; font-weight:600; pointer-events:none; text-shadow:0 0 6px var(--nuit),0 0 2px var(--nuit); white-space:nowrap; }
+.bulle { position:absolute; background:var(--encre); color:#fff; font-size:15px; padding:3px 8px; pointer-events:none; white-space:nowrap; transform:translate(-50%,-160%); }
+.sous { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; color:var(--ardoise); font-size:15px; margin-top:10px; }
+.echelle { display:flex; align-items:center; gap:8px; }
+.echelle canvas { width:150px; height:12px; }
+
+/* le relevé */
+.moment { font-size:30px; font-weight:600; line-height:1.15; letter-spacing:-.02em; }
+.lieu { min-height:26px; margin-top:4px; color:var(--ardoise); }
+.lieu button { background:none; border:0; padding:0; text-decoration:underline; text-underline-offset:3px; color:var(--encre); }
+.calcul { display:grid; grid-template-columns:auto 1fr auto 1fr auto 1fr; align-items:end; gap:0 12px; margin-top:14px; border-top:2px solid var(--encre); padding-top:12px; }
+.calcul div { min-width:0; }
+.calcul strong { display:block; font-size:24px; font-weight:500; line-height:1.2; }
+.calcul .total strong { font-size:60px; font-weight:600; line-height:.9; letter-spacing:-.04em; min-width:1.75em; }
+.calcul small { display:block; font-size:15px; color:var(--ardoise); }
+.calcul .signe { color:var(--ardoise); font-size:22px; padding-bottom:20px; }
+.calcul .bloque strong { text-decoration:underline; text-decoration-color:var(--baie); text-decoration-thickness:4px; text-underline-offset:4px; }
+.calcul { grid-template-columns:auto auto 1fr auto 1fr auto 1fr; }
+
+/* la semaine : une ligne par nuit, une case par heure */
+.titre { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:30px 0 10px; }
+h2 { font-size:19px; font-weight:600; line-height:1.25; }
+.lire { background:var(--encre); color:#fff; border:0; border-radius:3px; padding:8px 14px; font-weight:500; white-space:nowrap; }
+.lire:hover { background:#1d3b5b; }
+.semaine { display:grid; grid-template-columns:62px repeat(16,minmax(0,1fr)); gap:2px; touch-action:pan-y; }
+.semaine span { font-size:15px; color:var(--ardoise); align-self:center; white-space:nowrap; }
+.semaine span.h { text-align:left; font-size:14px; }
+.semaine span.ici { color:var(--encre); font-weight:700; }
+.semaine button { height:30px; border:0; border-radius:0; padding:0; position:relative; }
+.semaine button.prevu::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 6px); opacity:.75; }
+.semaine button[aria-pressed=true] { outline:3px solid var(--baie); outline-offset:0; z-index:1; }
+.semaine button:focus-visible { box-shadow:0 0 0 6px var(--encre); z-index:2; }
+.note { font-size:15px; color:var(--ardoise); margin-top:8px; }
+
+.villes { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.villes button { background:none; border:1px solid var(--ardoise); border-radius:3px; padding:4px 9px; font-size:16px; }
+.villes button:hover { background:var(--givre); }
+.villes button[aria-pressed=true] { background:var(--baie); border-color:var(--baie); }
+.villes b { font-weight:600; margin-left:5px; }
+
+footer { grid-column:1/-1; margin-top:48px; padding-top:20px; border-top:1px solid #a9bacb; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 40px; font-size:16px; color:var(--ardoise); }
+footer h2 { font-size:17px; color:var(--encre); margin-bottom:4px; }
+footer a { color:var(--encre); }
+
+@media (max-width:900px) {
+  .page { grid-template-columns:minmax(0,1fr); padding:24px 16px 40px; }
+  header { display:block; margin-bottom:20px; }
+  header p { margin-top:12px; }
+  .releve { margin-top:24px; }
+  footer { grid-template-columns:1fr; }
+}
+@media (max-width:480px) {
+  .moment { font-size:25px; }
+  .calcul { gap:0 7px; }
+  .calcul strong { font-size:20px; }
+  .calcul .total strong { font-size:44px; }
+  .calcul small { font-size:14px; }
+  .semaine { grid-template-columns:50px repeat(16,minmax(0,1fr)); gap:1px; }
+  .semaine span { font-size:14px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Sept nuits à chercher les aurores</h1>
+    <p>En Laponie, du 17 au 23 décembre 2026. Pour chaque heure, la carte montre où trois conditions étaient réunies : une nuit noire, un ciel sans nuages et assez d'activité magnétique.</p>
+  </header>
+
+  <section aria-label="Carte">
+    <div class="carte" id="carte">
+      <canvas id="dessin" width="1120" height="1331"></canvas>
+      <span class="cote" id="coteScore">Score</span>
+      <span class="cote" id="coteSat">Satellite</span>
+      <div class="volet" id="volet" role="slider" tabindex="0" aria-label="Séparation entre le score et l'image satellite" aria-valuemin="0" aria-valuemax="100"></div>
+      <div class="bulle" id="bulle" hidden></div>
+    </div>
+    <div class="sous">
+      <span class="echelle">0 <canvas id="echelle" width="150" height="12"></canvas> 100</span>
+      <span id="noteSat"></span>
+    </div>
+  </section>
+
+  <section class="releve" aria-label="Détail">
+    <p class="moment" id="moment"></p>
+    <p class="lieu" id="lieu"></p>
+    <div class="calcul" id="calcul"></div>
+
+    <div class="titre">
+      <h2 id="titreSemaine"></h2>
+      <button class="lire" id="lire">Lancer la nuit</button>
+    </div>
+    <div class="semaine" id="semaine"></div>
+    <p class="note" id="noteSemaine"></p>
+
+    <div class="titre"><h2>Voir la semaine d'une ville</h2></div>
+    <div class="villes" id="villes"></div>
+  </section>
+
+  <footer>
+    <div><h2>Le calcul</h2><p>Le score multiplie trois facteurs : si un seul est à zéro, on ne voit rien. Il compare des lieux et des heures, ce n'est pas une probabilité.</p></div>
+    <div><h2>Ses limites</h2><p>Un point tous les 50 km environ, donc les petites éclaircies passent inaperçues. La lune et les lumières des villes ne comptent pas.</p></div>
+    <div><h2>Les données</h2><p>Nuages Open-Meteo, indice Kp NOAA, images VIIRS de la NASA, fond Natural Earth. <a href="https://github.com/Ashrafsellak9/aurora-nordic">Code sur GitHub</a></p></div>
+  </footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const [OUEST, EST, SUD, NORD] = DATA.zone;
+const L = 1120, H = 1331;
+const HEURES = DATA.nuits[0].heures.length;
+let n = 0, h = 0;        // nuit et heure affichées
+let choix = null;        // lieu choisi {nom, lon, lat}, ou null = meilleur endroit
+let coupe = 0.7;         // position du volet, de 0 à 1
+let minuterie = null;
+
+/* ---------- calculs ---------- */
+
+// valeur d'un facteur en un point : interpolation entre les 4 voisins de la grille
+function lire(grille, lon, lat) {
+  const a = Math.min(Math.max((lon - DATA.lons[0]) / (DATA.lons[1] - DATA.lons[0]), 0), DATA.lons.length - 1.001);
+  const b = Math.min(Math.max((lat - DATA.lats[0]) / (DATA.lats[1] - DATA.lats[0]), 0), DATA.lats.length - 1.001);
+  const i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j;
+  return (grille[j][i] * (1 - u) + grille[j][i + 1] * u) * (1 - v)
+       + (grille[j + 1][i] * (1 - u) + grille[j + 1][i + 1] * u) * v;
+}
+const score = (e, lon, lat) => lire(e.obscurite, lon, lat) * lire(e.ciel, lon, lat) * lire(e.activite, lon, lat) / 1e4;
+
+// le meilleur point de la grille à chaque heure, calculé une fois
+for (const nuit of DATA.nuits) for (const e of nuit.heures) {
+  e.top = { s: -1 };
+  DATA.lats.forEach((lat, j) => DATA.lons.forEach((lon, i) => {
+    const s = e.obscurite[j][i] * e.ciel[j][i] * e.activite[j][i] / 1e4;
+    if (s > e.top.s) e.top = { s, lon, lat };
+  }));
+}
+
+function km(a, b) {
+  const r = Math.PI / 180;
+  const x = Math.sin((b.lat - a.lat) * r / 2) ** 2
+          + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+const VILLES = DATA.villes.map(([nom, lat, lon]) => ({ nom, lat, lon }));
+function decrire(p) {
+  const v = VILLES.reduce((x, y) => km(p, x) < km(p, y) ? x : y), d = km(p, v);
+  if (d < 8) return v.nom;
+  return `à ${Math.round(d / 5) * 5} km ${/^[AIOEUY]/.test(v.nom) ? "d'" : "de "}${v.nom}`;
+}
+
+/* ---------- couleurs ---------- */
+
+const TONS = [[0, 20, 38, 60], [25, 24, 78, 98], [50, 32, 130, 122], [75, 118, 190, 132], [100, 240, 244, 178]];
+function couleur(s) {
+  let k = 0;
+  while (k < 3 && s > TONS[k + 1][0]) k++;
+  const a = TONS[k], b = TONS[k + 1], t = Math.min(Math.max((s - a[0]) / (b[0] - a[0]), 0), 1);
+  return [1, 2, 3].map(c => Math.round(a[c] + (b[c] - a[c]) * t));
+}
+const ec = $("echelle").getContext("2d");
+for (let x = 0; x < 150; x++) { ec.fillStyle = `rgb(${couleur(x / 1.5)})`; ec.fillRect(x, 0, 1, 12); }
+
+/* ---------- carte ---------- */
+
+const X = lon => (lon - OUEST) / (EST - OUEST) * L;
+const Y = lat => (NORD - lat) / (NORD - SUD) * H;
+const ctx = $("dessin").getContext("2d");
+const petit = document.createElement("canvas"), PL = 141, PH = 168;
+petit.width = PL; petit.height = PH;
+
+const images = DATA.nuits.map(x => {
+  if (!x.satellite) return null;
+  const im = new Image();
+  im.onload = dessiner;
+  im.src = x.satellite;
+  return im;
+});
+
+function surface(e) {
+  const p = petit.getContext("2d"), img = p.createImageData(PL, PH), champ = [];
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PL; x++) {
+    const s = score(e, OUEST + x / (PL - 1) * (EST - OUEST), NORD - y / (PH - 1) * (NORD - SUD));
+    champ.push(s);
+    img.data.set([...couleur(s), 255], (y * PL + x) * 4);
+  }
+  p.putImageData(img, 0, 0);
+  ctx.drawImage(petit, 0, 0, L, H);
+
+  // courbes de niveau à 25, 50 et 75, comme sur une carte topographique
+  const dx = L / (PL - 1), dy = H / (PH - 1);
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.5;
+  for (const seuil of [25, 50, 75]) {
+    ctx.beginPath();
+    for (let y = 0; y < PH - 1; y++) for (let x = 0; x < PL - 1; x++) {
+      const v = [champ[y * PL + x], champ[y * PL + x + 1], champ[(y + 1) * PL + x + 1], champ[(y + 1) * PL + x]];
+      const coins = [[0, 0], [1, 0], [1, 1], [0, 1]], pts = [];
+      for (let k = 0; k < 4; k++) {
+        const m = (k + 1) % 4;
+        if ((v[k] < seuil) !== (v[m] < seuil)) {
+          const t = (seuil - v[k]) / (v[m] - v[k]);
+          pts.push([(x + coins[k][0] + (coins[m][0] - coins[k][0]) * t) * dx, (y + coins[k][1] + (coins[m][1] - coins[k][1]) * t) * dy]);
+        }
+      }
+      for (let k = 0; k + 1 < pts.length; k += 2) { ctx.moveTo(...pts[k]); ctx.lineTo(...pts[k + 1]); }
+    }
+    ctx.stroke();
+  }
+}
+
+const PAYS = [["Norvège", 23.7, 69.45], ["Suède", 20.6, 66.7], ["Finlande", 27.6, 65.1], ["Russie", 30.25, 67.5]];
+const police = (poids, px) => `${poids} ${px}px "Familjen Grotesk","Segoe UI",sans-serif`;
+
+function dessiner() {
+  const nuit = DATA.nuits[n], e = nuit.heures[h], im = images[n];
+  const sat = im && im.complete && im.naturalWidth, limite = sat ? coupe * L : L;
+  surface(e);
+  if (sat) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(limite, 0, L, H); ctx.clip();
+    ctx.drawImage(im, 0, 0, L, H);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(214,226,238,.75)"; ctx.lineWidth = 2; ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const l of DATA.carte) l.forEach(([a, b], i) => i ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b)));
+  ctx.stroke();
+
+  const taille = L / $("dessin").clientWidth;   // garde des textes lisibles sur téléphone
+  ctx.textAlign = "center"; ctx.font = police(400, 17 * taille); ctx.fillStyle = "rgba(214,226,238,.7)";
+  for (const [nom, lon, lat] of PAYS) ctx.fillText(nom, X(lon), Y(lat));
+
+  ctx.textAlign = "left"; ctx.font = police(600, 14.5 * taille);
+  for (const v of VILLES) {
+    ctx.strokeStyle = "rgba(20,38,60,.85)"; ctx.lineWidth = 3.5 * taille;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(X(v.lon), Y(v.lat), 3 * taille, 0, 7); ctx.stroke(); ctx.fill();
+    ctx.strokeText(v.nom, X(v.lon) + 7 * taille, Y(v.lat) + 5 * taille);
+    ctx.fillText(v.nom, X(v.lon) + 7 * taille, Y(v.lat) + 5 * taille);
+  }
+
+  const p = choix || (e.top.s >= 1 ? e.top : null);
+  if (p) {
+    ctx.strokeStyle = "#f5a138"; ctx.lineWidth = 3 * taille;
+    ctx.beginPath(); ctx.arc(X(p.lon), Y(p.lat), 10 * taille, 0, 7); ctx.stroke();
+  }
+
+  $("volet").hidden = $("coteSat").hidden = !sat;
+  $("volet").style.left = coupe * 100 + "%";
+  $("volet").setAttribute("aria-valuenow", Math.round(coupe * 100));
+  $("coteScore").style.right = sat ? `calc(${100 - coupe * 100}% + 24px)` : "14px";
+  $("coteSat").style.left = `calc(${coupe * 100}% + 24px)`;
+  $("coteScore").style.opacity = coupe > .16 || !sat ? 1 : 0;
+  $("coteSat").style.opacity = coupe < .8 ? 1 : 0;
+  $("noteSat").textContent = im ? `Glisse le trait blanc. Satellite : image du ${jour(nuit.date)} déc.` : "Pas encore d'image satellite pour cette nuit";
+}
+
+/* ---------- relevé ---------- */
+
+const jour = d => +d.slice(8);
+const heure = e => +e.locale.slice(0, 2) + "h";
+
+function releve() {
+  const nuit = DATA.nuits[n], e = nuit.heures[h], p = choix || e.top;
+  $("moment").textContent = `Nuit du ${jour(nuit.date)} au ${jour(nuit.date) + 1} décembre, ${heure(e)}`;
+
+  const f = [["Obscurité", e.obscurite], ["Ciel clair", e.ciel], ["Activité", e.activite]].map(([nom, g]) => [nom, lire(g, p.lon, p.lat)]);
+  const s = score(e, p.lon, p.lat), pire = f.reduce((a, b) => a[1] <= b[1] ? a : b);
+
+  const l = $("lieu");
+  if (choix) {
+    l.textContent = (choix.nom || "Point choisi, " + decrire(p)) + ". ";
+    const b = document.createElement("button");
+    b.textContent = "Revenir au meilleur endroit";
+    b.onclick = () => choisirLieu(null);
+    l.append(b);
+  } else {
+    l.textContent = s < 1 ? "Aucun endroit favorable à cette heure." : `Meilleur endroit : ${decrire(p)}.`;
+  }
+
+  $("calcul").innerHTML = `<div class="total"><strong>${Math.round(s)}</strong><small>Score</small></div><span class="signe">=</span>`
+    + f.map(([nom, v]) => `<div class="${s < 40 && nom === pire[0] ? "bloque" : ""}"><strong>${Math.round(v)} %</strong><small>${nom}</small></div>`)
+       .join('<span class="signe">×</span>');
+}
+
+/* ---------- semaine ---------- */
+
+const cases = [], lignes = [], colonnes = [];
+const etiquette = (texte, cls) => { const s = document.createElement("span"); s.textContent = texte; s.className = cls; $("semaine").append(s); return s; };
+etiquette("", "");
+DATA.nuits[0].heures.forEach((e, j) => colonnes.push(etiquette(j % 3 ? "" : heure(e), "h")));
+DATA.nuits.forEach((nuit, i) => {
+  lignes.push(etiquette(jour(nuit.date) + " déc.", ""));
+  cases.push(nuit.heures.map((e, j) => {
+    const b = document.createElement("button");
+    b.dataset.n = i; b.dataset.h = j;
+    if (e.utc > DATA.genere) b.className = "prevu";
+    $("semaine").append(b);
+    return b;
+  }));
+});
+const prevu = DATA.nuits.some(x => x.heures.some(e => e.utc > DATA.genere));
+
+function semaine() {
+  DATA.nuits.forEach((nuit, i) => nuit.heures.forEach((e, j) => {
+    const s = choix ? score(e, choix.lon, choix.lat) : e.top.s, b = cases[i][j], actif = i === n && j === h;
+    b.style.background = `rgb(${couleur(s)})`;
+    b.tabIndex = actif ? 0 : -1;
+    b.setAttribute("aria-pressed", actif);
+    b.setAttribute("aria-label", `${jour(nuit.date)} décembre, ${heure(e)}, score ${Math.round(s)}`);
+  }));
+  lignes.forEach((x, i) => x.classList.toggle("ici", i === n));
+  $("titreSemaine").textContent = choix ? `La semaine ${choix.nom ? "à " + choix.nom : "au point choisi"}` : "La semaine, au meilleur endroit";
+  $("noteSemaine").textContent = "Heure finlandaise. " + (prevu ? "Pointillés : prévision au moment du calcul." : "");
+}
+function villes() {
+  const e = DATA.nuits[n].heures[h];
+  $("villes").querySelectorAll("button").forEach((b, i) => {
+    b.querySelector("b").textContent = Math.round(score(e, VILLES[i].lon, VILLES[i].lat));
+    b.setAttribute("aria-pressed", !!choix && choix.nom === VILLES[i].nom);
+  });
+}
+VILLES.forEach(v => {
+  const b = document.createElement("button");
+  b.append(v.nom, document.createElement("b"));
+  b.onclick = () => choisirLieu(choix && choix.nom === v.nom ? null : v);
+  $("villes").append(b);
+});
+
+/* ---------- interactions ---------- */
+
+function tout() { dessiner(); releve(); semaine(); villes(); }
+function aller(i, j) { n = i; h = j; tout(); }
+function choisirLieu(p) { choix = p; tout(); }
+function arreter() { clearInterval(minuterie); minuterie = null; $("lire").textContent = "Lancer la nuit"; }
+
+// on peut cliquer une case, ou glisser d'une case à l'autre
+let glisse = false;
+const viser = ev => {
+  const b = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (b && b.dataset.h && (+b.dataset.n !== n || +b.dataset.h !== h)) aller(+b.dataset.n, +b.dataset.h);
+};
+$("semaine").onpointerdown = ev => { arreter(); glisse = true; viser(ev); };
+$("semaine").onclick = viser;
+addEventListener("pointermove", ev => glisse && viser(ev));
+addEventListener("pointerup", () => glisse = false);
+addEventListener("pointercancel", () => glisse = false);
+$("semaine").onkeydown = ev => {
+  const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[ev.key];
+  if (!d) return;
+  ev.preventDefault(); arreter();
+  aller(Math.min(Math.max(n + d[0], 0), DATA.nuits.length - 1), Math.min(Math.max(h + d[1], 0), HEURES - 1));
+  cases[n][h].focus();
+};
+
+$("lire").onclick = () => {
+  if (minuterie) return arreter();
+  if (h === HEURES - 1) aller(n, 0);
+  $("lire").textContent = "Arrêter";
+  minuterie = setInterval(() => h < HEURES - 1 ? aller(n, h + 1) : arreter(), 550);
+};
+
+const volet = $("volet"), carte = $("carte");
+const placer = x => { coupe = Math.min(Math.max(x, 0.02), 0.98); dessiner(); };
+volet.onpointerdown = ev => { volet.setPointerCapture(ev.pointerId); ev.preventDefault(); volet.focus({ preventScroll: true }); };
+volet.onpointermove = ev => {
+  if (!volet.hasPointerCapture(ev.pointerId)) return;
+  const r = carte.getBoundingClientRect();
+  placer((ev.clientX - r.left) / r.width);
+};
+volet.onkeydown = ev => {
+  const d = { ArrowLeft: -.05, ArrowRight: .05 }[ev.key];
+  if (d) { ev.preventDefault(); placer(coupe + d); }
+};
+
+function position(ev) {
+  const r = $("dessin").getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top, lon: OUEST + (ev.clientX - r.left) / r.width * (EST - OUEST), lat: NORD - (ev.clientY - r.top) / r.height * (NORD - SUD) };
+}
+$("dessin").onpointermove = ev => {
+  if (ev.pointerType === "touch") return;
+  const p = position(ev), b = $("bulle");
+  b.hidden = false;
+  b.textContent = `Score ${Math.round(score(DATA.nuits[n].heures[h], p.lon, p.lat))}`;
+  b.style.left = p.x + "px"; b.style.top = p.y + "px";
+};
+$("dessin").onpointerleave = () => $("bulle").hidden = true;
+$("dessin").onclick = ev => {
+  const p = position(ev), v = VILLES.find(v => km(v, p) < 18);   // près d'une ville, on prend la ville
+  choisirLieu(v || { lon: p.lon, lat: p.lat });
+};
+
+// on ouvre sur l'heure la plus favorable de la semaine
+let mieux = -1;
+DATA.nuits.forEach((x, i) => x.heures.forEach((e, j) => { if (e.top.s > mieux) { mieux = e.top.s; n = i; h = j; } }));
+tout();
+addEventListener("resize", dessiner);
+if (document.fonts) document.fonts.load('600 16px "Familjen Grotesk"').then(dessiner);
+</script>
+</body>
+</html>

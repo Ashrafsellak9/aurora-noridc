@@ -6,9 +6,11 @@ import pandas as pd
 import requests
 from PIL import Image
 from donnees import get_kp
+from lune import facteur_lune, position
 from villes import latitude_magnetique, villes
 
-NUITS = pd.date_range("2026-12-17", "2026-12-23")
+# du 17 décembre jusqu'à après-demain (la prévision du Kp ne va pas plus loin)
+NUITS = pd.date_range("2026-12-17", pd.Timestamp.today().normalize() + pd.Timedelta("2D"))
 OUEST, EST, SUD, NORD = 17, 31, 64, 70.5
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
 URL_SAT = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
@@ -38,7 +40,7 @@ nuages = np.array([p["hourly"]["cloud_cover"] for p in points], dtype=float)
 nuages = nuages.T.reshape(len(heures), *LAT.shape)
 kp = get_kp().set_index("heure")["kp"].reindex(heures, method="ffill")
 
-# 2. les trois facteurs du score, comme dans chaleur.py (la page les multiplie)
+# 2. les quatre facteurs du score, comme dans chaleur.py (la page les multiplie)
 lat_mag = latitude_magnetique(LAT, LON)
 
 def facteurs(i):
@@ -50,7 +52,8 @@ def facteurs(i):
     obscurite = np.clip((-6 - np.degrees(np.arcsin(s))) / 6, 0, 1)
     ciel = 1 - nuages[i] / 100
     activite = np.clip((lat_mag - (66.5 - 2 * kp.iloc[i]) + 5) / 5, 0, 1)
-    noms = {"obscurite": obscurite, "ciel": ciel, "activite": activite}
+    noms = {"obscurite": obscurite, "ciel": ciel, "activite": activite,
+            "lune": facteur_lune(h, LAT, LON)}
     return {nom: (100 * v).round().astype(int).tolist() for nom, v in noms.items()}
 
 # 3. l'image satellite d'une nuit (None si elle n'existe pas encore)
@@ -101,7 +104,10 @@ for jour in NUITS:
                 "kp": round(float(kp.iloc[i]), 1),
                 **facteurs(i),
             })
-    nuits.append({"date": f"{jour:%Y-%m-%d}", "satellite": image_satellite(jour), "heures": etapes})
+    # part éclairée de la lune au milieu de la nuit
+    phase = position(jour + pd.Timedelta("22h"))[3]
+    eclairee = round(50 * (1 + np.cos(np.radians(phase))))
+    nuits.append({"date": f"{jour:%Y-%m-%d}", "eclairee": int(eclairee), "satellite": image_satellite(jour), "heures": etapes})
 
 dans_zone = villes[(villes["lat"] >= SUD) & (villes["lat"] <= NORD)]
 donnees = {

@@ -6,6 +6,7 @@ import requests
 from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.colors import LinearSegmentedColormap
 from donnees import get_kp
+from lune import facteur_lune
 from villes import latitude_magnetique, villes
 
 # la nuit à étudier : python chaleur.py 2026-12-19 (par défaut : ce soir)
@@ -40,7 +41,7 @@ kp = get_kp().set_index("heure")["kp"].reindex(heures, method="ffill")
 lat_mag = latitude_magnetique(LAT, LON)
 
 def hauteur_soleil(heure):
-    d = np.radians(-23.44 * np.cos(2 * np.pi * (heure.dayofyear + 10) / 365))
+    d = np.radians(-23.44 * np.cos(2 * np.pi * (heure.day_of_year + 10) / 365))
     lon_soleil = 180 - 15 * heure.hour
     s = (np.sin(np.radians(LAT)) * np.sin(d)
          + np.cos(np.radians(LAT)) * np.cos(d) * np.cos(np.radians(LON - lon_soleil)))
@@ -50,7 +51,7 @@ def score(i):
     obscurite = np.clip((-6 - hauteur_soleil(heures[i])) / 6, 0, 1)
     ciel = 1 - nuages[i] / 100
     activite = np.clip((lat_mag - (66.5 - 2 * kp.iloc[i]) + 5) / 5, 0, 1)
-    return 100 * obscurite * ciel * activite
+    return 100 * obscurite * ciel * activite * facteur_lune(heures[i], LAT, LON)
 
 # de 17h à 3h en Finlande = de 15h à 1h UTC
 nuit = [i for i, h in enumerate(heures) if 15 <= (h - SOIR) / pd.Timedelta("1h") <= 25]

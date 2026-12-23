@@ -12,6 +12,7 @@ from villes import latitude_magnetique, villes
 # la nuit à étudier : python chaleur.py 2026-12-19 (par défaut : ce soir)
 SOIR = pd.Timestamp(sys.argv[1]) if len(sys.argv) > 1 else pd.Timestamp.today().normalize()
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
+MODELE = "icon_seamless"  # le meilleur sur les éclaircies, voir modeles.py
 URL_PAYS = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
             "master/geojson/ne_50m_admin_0_countries.geojson")
 
@@ -25,6 +26,7 @@ params = {
     "latitude": ",".join(f"{x:.1f}" for x in LAT.ravel()),
     "longitude": ",".join(f"{x:.1f}" for x in LON.ravel()),
     "hourly": "cloud_cover",
+    "models": MODELE,
     "start_date": f"{SOIR:%Y-%m-%d}",
     "end_date": f"{SOIR + pd.Timedelta('1D'):%Y-%m-%d}",
     "timezone": "UTC",

@@ -13,6 +13,7 @@ from villes import latitude_magnetique, villes
 NUITS = pd.date_range("2026-12-17", pd.Timestamp.today().normalize() + pd.Timedelta("2D"))
 OUEST, EST, SUD, NORD = 17, 31, 64, 70.5
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
+MODELE = "icon_seamless"  # le meilleur sur les éclaircies, voir modeles.py ("best_match" avant)
 URL_SAT = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 COUCHE = "VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance"
 URL_PAYS = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
@@ -28,6 +29,7 @@ params = {
     "latitude": ",".join(f"{x:.1f}" for x in LAT.ravel()),
     "longitude": ",".join(f"{x:.1f}" for x in LON.ravel()),
     "hourly": "cloud_cover",
+    "models": MODELE,
     "start_date": f"{NUITS[0]:%Y-%m-%d}",
     "end_date": f"{NUITS[-1] + pd.Timedelta('1D'):%Y-%m-%d}",
     "timezone": "UTC",
